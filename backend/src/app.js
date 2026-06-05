@@ -26,9 +26,12 @@ app.use(express.urlencoded({ extended: true }));
 // Apply rate limiter to all API endpoints
 app.use('/api', apiLimiter);
 
-// Serve uploads static folder for file previewing
-app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
-app.use('/api/uploads', express.static(path.join(__dirname, '../uploads')));
+// Serve uploads static folder for file previewing (reading from /tmp on Vercel)
+const isVercel = !!process.env.VERCEL;
+const uploadsDir = isVercel ? '/tmp' : path.join(__dirname, '../uploads');
+
+app.use('/uploads', express.static(uploadsDir));
+app.use('/api/uploads', express.static(uploadsDir));
 
 // Mount routers (supporting both local /api prefix and Vercel stripped prefixes)
 app.use('/api/auth', authRoutes);

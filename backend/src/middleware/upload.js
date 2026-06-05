@@ -2,8 +2,10 @@ const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 
-// Ensure uploads folder exists
-const uploadDir = path.join(__dirname, '../../uploads');
+// Ensure uploads folder exists (using /tmp on Vercel's read-only serverless environment)
+const isVercel = !!process.env.VERCEL;
+const uploadDir = isVercel ? '/tmp' : path.join(__dirname, '../../uploads');
+
 if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
 }

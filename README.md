@@ -1,98 +1,114 @@
-# HAQMS: Hospital Appointment & Queue Management System
+# Aetherflow: AI-Native Manufacturing Ingestion & Validation Portal
 
-Welcome to **HAQMS (Hospital Appointment & Queue Management System)**. This is a fully functional, deliberately imperfect full-stack web application designed for engineering internship candidate evaluations. 
-
-Candidates are tasked with auditing the codebase to identify, debug, profile, secure, and optimize performance bottlenecks, memory leaks, concurrency issues, and security vulnerabilities.
+Welcome to **Aetherflow** (formerly HAQMS), a high-fidelity, AI-native manufacturing log digitization and validation portal. This platform takes physical shift sheets, run reports, and log images or PDFs, extracts structured fields using optical character recognition (OCR) and Google Gemini AI, and runs advanced business validations to catch anomalies and typos before data enters downstream ERPs.
 
 ---
 
-## 🛠️ Tech Stack
-- **Frontend**: Next.js (App Router, Tailwind CSS, Lucide icons, Context API)
-- **Backend**: Node.js + Express
-- **Database & ORM**: PostgreSQL + Prisma ORM
-- **Process Management**: Docker Compose (Optional local PostgreSQL helper)
+## 🛠️ Technology Stack
+- **Frontend**: React 18 (Vite, Tailwind CSS, Recharts, Lucide Icons, Context API)
+- **Backend**: Node.js + Express + Mongoose
+- **Database**: MongoDB (Local or Atlas)
+- **OCR Engine**: Tesseract.js
+- **LLM AI Copilot**: Google Gemini 1.5 Flash (via official `@google/generative-ai` SDK)
 
 ---
 
-## 🚀 Getting Started & Setup
+## 🌟 Advanced Features Implemented
 
-Follow these steps to spin up the local development workspace:
+1. **Multi-Stage Ingestion Pipeline**: Auto-detects PDFs to bypass memory-intensive OCR processes; runs image logs through Tesseract.js, structures data with Gemini AI, and routes fields to the validation engine.
+2. **AI-Driven Confidence Scoring & Risk Badges**: Every field lists an individual extraction confidence score and risk badge (High, Medium, Low Risk) based on validation results and LLM confidence.
+3. **Advanced Validation Constraints**: Automated alerts for future log dates, quantity anomalies (> 100 units/hour), invalid employee ID patterns (`EMP-XX-XXXX`), unauthorized machine code patterns (`MC-XXX`), missing shift tags, and duplicate work order numbers.
+4. **Exceptions Queue**: A dedicated workspace (`/exceptions`) showing active validation errors and low-confidence logs. Operators can filter by priority (High, Medium, Low) and bulk-verify clean records dynamically.
+5. **AI Anomaly Diagnostics**: When resolving a flagged record, Gemini analyzes the validation errors in real-time and explains the exact conflicting constraints to the operator in plain, actionable language.
+6. **Operational Command Center**: An analytics dashboard featuring total throughput, active anomaly count, daily upload trends with error rates, shift averages, machine utilization rankings, and an audit trail activity feed.
+7. **Immutable Audit Logs**: Tracks every manual correction made by operators, storing the original value, the corrected value, timestamps, and user IDs.
+8. **Interactive Re-open Workflows**: Enables operators to re-open reviewed logs back to "pending review", triggering validation re-runs.
 
-### 1. Auto-Install Dependencies
-Run the included workspace orchestrator bootstrap script to install packages in the root, frontend, and backend packages:
-```bash
-chmod +x setup.sh
-./setup.sh
-```
+---
 
-### 2. Launch the Database
-You need a running PostgreSQL server. If you have Docker installed, you can spin up the preconfigured container:
-```bash
-docker-compose up -d
-```
-Alternatively, configure your local PostgreSQL server and update the connection URL in `backend/.env`:
+## 📋 Technical Assumptions & Design Tradeoffs
+
+### Assumptions
+- **Language**: Scanned/photographed sheets are in English with readable tabular fields.
+- **Image Resolution**: Inputs are at least 150 DPI under reasonable lighting to enable clean local OCR parsing.
+- **Key Access**: If no Google Gemini API Key is configured, local regex parsers act as a fallback logic layer, maintaining base platform uptime.
+
+### Tradeoffs
+- **Local OCR (Tesseract.js) vs. Cloud OCR APIs**: Local Tesseract avoids external network requests and maintains user privacy with zero runtime cost, though cloud engines (like Google Cloud Vision) would offer higher handwritten character precision.
+- **Sequential Ingestion vs. Parallelism**: We process multiple file uploads sequentially in a queue. This maintains low backend CPU load, preventing thread starvation in single-instance cloud containers (like Render's free tier).
+
+---
+
+## 🚀 Setup & Execution
+
+### 1. Prerequisites
+- **Node.js** (v18+)
+- **MongoDB** (Ensure local MongoDB is running at `mongodb://127.0.0.1:27017` or configure connection URI)
+
+### 2. Configure Environment Variables
+Create a `.env` file in the `backend/` directory:
 ```env
-DATABASE_URL="postgresql://<user>:<password>@localhost:5432/haqms?schema=public"
+PORT=5000
+MONGO_URI=mongodb://127.0.0.1:27017/aetherflow
+JWT_SECRET=your_jwt_signing_key_secret_here
+GEMINI_API_KEY=your_actual_gemini_api_key_here
 ```
 
-### 3. Deploy Schema & Seed Mock Data
-Apply Prisma schema migrations to the database and populate it with pre-built mock records (including administrative logins, medical histories, physician slots, and queue tokens):
+### 3. Install Packages
+Run the root setup orchestrator to install dependencies across the frontend and backend:
 ```bash
-npm run db:setup --prefix backend
+npm run install:all
 ```
 
-### 4. Boot Dev Servers
-Launch both the Next.js development client (port `3000`) and the Express API server (port `5000`) concurrently using:
+### 4. Database Setup & Seeding
+To populate default accounts, machine registries, and historical records:
+```bash
+npm run db:setup
+```
+
+### 5. Boot Local Servers
+Launch both the backend API server (port `5000`) and the Vite client (port `5173`) concurrently:
 ```bash
 npm run dev
 ```
 
 ---
 
-## 🔑 Pre-Seeded Accounts
-The database seed script populates the database with default accounts (All passwords are **`password123`**):
+## 🔑 Default Accounts (Password is `password123`)
 
-| Role | Email | Purpose / Flow Testing |
-|---|---|---|
-| **Administrator** | `admin@haqms.com` | Access system reports, view audit logs, view full physician registries |
-| **Receptionist** | `reception1@haqms.com` | Register patients, book slots, perform direct queue check-in |
-| **Doctor** | `doctor1@haqms.com` | View daily patient worklist, manage active calling monitors, read history |
+- **Administrator**: `admin`
+- **Operator**: `operator`
 
 ---
 
-## 🎯 Internship Evaluation Tasks
+## 🌐 Production Deployment Guide
 
-As an internship candidate, your evaluation is divided into five core objectives:
+Aetherflow is configured for simple cloud deployments. Follow this checklist to deploy:
 
-### 🔍 Challenge 1: Security Audit
-Identify and patch several production-level security bugs:
-- **Credential Logging**: Find where raw user passwords are logged in plain text.
-- **Leaky Token Signature**: Audit how JWTs are signed, stored, and verified.
-- **SQL Injection**: Locate the search input vulnerable to SQL injection and rewrite it using parameterized queries.
-- **Bypassed Authorization**: Find the admin action endpoint that fails to enforce actual role authorizations.
+### Step 1: MongoDB Database (MongoDB Atlas)
+1. Sign up for a free shared cluster on [MongoDB Atlas](https://www.mongodb.com/cloud/atlas).
+2. Create a database user and copy the connection string.
+3. In Network Access, allow access from anywhere (`0.0.0.0/0`) or configure specific server IP addresses.
 
-### ⚡ Challenge 2: Backend Performance & Concurrency
-Analyze and optimize backend logic:
-- **N+1 Database Queries**: Identify the endpoint fetching core list elements but executing separate queries per row in a loop.
-- **Event-Loop Blocking**: Locate sequential async database queries where parallel triggers should be utilized.
-- **Slow aggregation endpoint**: Fix the slow nested report endpoint that locks the event loop.
-- **Check-in Token Race Condition**: Find why concurrent direct check-ins assign duplicate token numbers and patch it using transaction locks or auto-increment sequences.
+### Step 2: Backend API (Render / Fly.io / Heroku)
+1. Link your GitHub repository to [Render](https://render.com).
+2. Create a new **Web Service** pointing to the `backend/` subfolder.
+3. Configure build and start commands:
+   - **Build Command**: `npm install`
+   - **Start Command**: `npm start`
+4. Set Environment Variables in Render:
+   - `MONGO_URI`: *[Your MongoDB Atlas connection string]*
+   - `JWT_SECRET`: *[A secure random string]*
+   - `GEMINI_API_KEY`: *[Your Gemini API Key]*
+   - `PORT`: `10000` (Render defaults to this)
 
-### 💾 Challenge 3: Database & Schema Optimization
-Refactor DB layers:
-- **Schema Vulnerabilities**: Locate the missing constraints that permit double-booking the same physician at the exact same millisecond slot.
-- **Missing Indices**: Add appropriate indices to speed up foreign key relationships and status filters under load.
-- **Paging Optimization**: Fix the listing route that performs in-memory pagination slicing instead of SQL pagination.
-
-### 🖥️ Challenge 4: Frontend Memory & React Optimization
-Examine frontend React components:
-- **Severe Memory Leak**: Navigate to the Live Public Queue Board (`/queue`). Mount and unmount it repeatedly. Find the leak in `src/app/queue/page.js` and patch it.
-- **Unnecessary Re-renders**: Optimize search input fields that trigger complete list re-renders on every single keystroke.
-- **NULL Value Application Crash**: Log in as a Doctor (`doctor1@haqms.com`), click on one of the patients with a blank medical history (e.g., Clark Kent or Bruce Wayne), and diagnose why the entire React app crashes on rendering.
-
-### 🏗️ Challenge 5: Incomplete Feature Delivery
-- **Resolve styled 404 error**: Clicking "View Diagnostic Reports Details (Legacy App)" on a patient profile triggers a 404 page. Your final task is to build out that missing page (`src/app/patients/[id]/history-records/page.js`) to fetch and render the patient clinical record.
-
----
-
-Good luck! You will be evaluated based on the cleanliness, correctness, efficiency, and safety of your refactoring.
+### Step 3: Frontend Client (Vercel)
+1. Sign up/log in to [Vercel](https://vercel.com).
+2. Click **Add New** > **Project** and import your GitHub repository.
+3. In the project settings configuration panel:
+   - Set the **Root Directory** to `frontend`.
+   - Set **Build Command** to `npm run build`.
+   - Set **Output Directory** to `dist`.
+4. Add the following **Environment Variable**:
+   - `VITE_API_URL`: *[Your deployed Render backend URL, e.g. `https://aetherflow-api.onrender.com/api`]*
+5. Click **Deploy**. Vercel will build, optimize, and serve your React client on a global CDN edge.

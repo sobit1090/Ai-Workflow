@@ -37,9 +37,7 @@ model User {
   doctor Doctor?
 }
 
-// SCHEMA BUG: No unique constraint on (doctorId, appointmentDate).
-// This permits double-booking the same physician at the exact same time slot.
-// A proper constraint would be: @@unique([doctorId, appointmentDate])
+// Fixed: Added @@unique([doctorId, appointmentDate]) to Appointment model
 model Doctor {
   id              String   @id @default(uuid())
   userId          String?  @unique
@@ -53,10 +51,11 @@ model Doctor {
   availableTo     String   @default("17:00")
   createdAt       DateTime @default(now())
 
-  // MISSING INDEX: No index on department or specialization.
-  // Filtering/searching by these columns does full table scans at scale.
   appointments Appointment[]
   queueTokens  QueueToken[]
+
+  @@index([department])
+  @@index([specialization])
 }
 
 model Patient {
@@ -66,7 +65,7 @@ model Patient {
   phoneNumber    String
   age            Int
   gender         String
-  medicalHistory String?  // Nullable — intentional crash trigger for frontend bug
+  medicalHistory String   @default("") // Fixed intentional crash trigger
   createdAt      DateTime @default(now())
 
   appointments Appointment[]
@@ -84,9 +83,11 @@ model Appointment {
   status          AppointmentStatus @default(PENDING)
   createdAt       DateTime          @default(now())
 
-  // MISSING INDEX: No index on (doctorId, status) — important for worklist queries.
-  // MISSING INDEX: No index on patientId foreign key.
   queueTokens QueueToken[]
+
+  @@unique([doctorId, appointmentDate])
+  @@index([doctorId, status])
+  @@index([patientId])
 }
 
 model QueueToken {
@@ -101,8 +102,9 @@ model QueueToken {
   status        QueueStatus @default(WAITING)
   createdAt     DateTime    @default(now())
 
-  // MISSING INDEX: No index on (doctorId, createdAt) — used in daily token aggregation.
-  // MISSING INDEX: No index on status — used in frequent status filter queries.
-  // SCHEMA BUG: No unique constraint on (doctorId, tokenNumber, date) —
-  // race condition in checkin route can produce duplicate token numbers for the same doctor+day.
+  date          DateTime    @default(now()) @db.Date
+
+  @@index([doctorId, createdAt])
+  @@index([status])
+  @@unique([doctorId, tokenNumber, date])
 }

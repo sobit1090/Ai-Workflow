@@ -208,7 +208,7 @@ async function main() {
         phoneNumber: '555-0199',
         age: 35,
         gender: 'Male',
-        medicalHistory: null,
+        medicalHistory: "",
       },
     }),
     prisma.patient.create({
@@ -218,7 +218,7 @@ async function main() {
         phoneNumber: '555-0198',
         age: 32,
         gender: 'Male',
-        medicalHistory: null,
+        medicalHistory: "",
       },
     }),
     prisma.patient.create({
@@ -228,7 +228,7 @@ async function main() {
         phoneNumber: '555-0197',
         age: 29,
         gender: 'Female',
-        medicalHistory: null,
+        medicalHistory: "",
       },
     }),
     prisma.patient.create({

@@ -1,67 +1,58 @@
 const jwt = require('jsonwebtoken');
+const User = require('../models/User');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'my-super-secret-secret-key-12345!!!';
+/**
+ * Middleware to protect routes with JWT token authentication.
+ */
+const protect = async (req, res, next) => {
+  let token;
 
-// Authentication middleware
-const authenticate = (req, res, next) => {
-  const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return res.status(401).json({ error: 'Access denied. No token provided.' });
+  // Check for token in headers
+  if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
+    token = req.headers.authorization.split(' ')[1];
   }
 
-  const token = authHeader.split(' ')[1];
+  if (!token) {
+    return res.status(401).json({ success: false, message: 'Not authorized, token missing' });
+  }
 
   try {
-    // SECURITY BUG: The verification is weak. It does not check expiration properly
-    // and relies on a fallback hardcoded secret.
-    const decoded = jwt.verify(token, JWT_SECRET, { ignoreExpiration: true }); 
+    // Verify token
+    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'super_secret_workflow_key_998877!');
     
-    // Add user details to request object
-    req.user = decoded;
+    // Get user from DB, exclude password
+    req.user = await User.findById(decoded.id).select('-password');
+    if (!req.user) {
+      return res.status(401).json({ success: false, message: 'Not authorized, user not found' });
+    }
+    
     next();
   } catch (error) {
-    // IMPROPER ERROR HANDLING: Leaks full error details including secret key mismatches to the client
-    return res.status(401).json({ error: 'Invalid token.', details: error.message });
+    console.error('JWT validation error:', error.message);
+    if (error.name === 'TokenExpiredError') {
+      return res.status(401).json({ success: false, message: 'Not authorized, token has expired' });
+    }
+    return res.status(401).json({ success: false, message: 'Not authorized, token invalid' });
   }
 };
 
-// Role authorization middleware
-const authorize = (roles = []) => {
-  if (typeof roles === 'string') {
-    roles = [roles];
-  }
-
+/**
+ * Middleware to authorize specific roles.
+ * @param {...string} roles - Permitted roles (e.g. 'admin', 'operator')
+ */
+const authorize = (...roles) => {
   return (req, res, next) => {
-    if (!req.user) {
-      return res.status(401).json({ error: 'Unauthorized. User context missing.' });
+    if (!req.user || !roles.includes(req.user.role)) {
+      return res.status(403).json({
+        success: false,
+        message: `User role '${req.user ? req.user.role : 'none'}' is not authorized to access this resource`
+      });
     }
-
-    // Role-based verification
-    if (roles.length && !roles.includes(req.user.role)) {
-      return res.status(403).json({ error: `Forbidden. Requires role: ${roles.join(' or ')}` });
-    }
-
     next();
   };
 };
 
-// MISSING AUTHORIZATION CHECK: This middleware is meant for Admin actions but is empty
-// or fails to check the role, allowing any authenticated user (e.g. patients, receptionists)
-// to perform admin operations like deleting patients or doctors!
-const authorizeAdminOnlyLegacy = (req, res, next) => {
-  if (!req.user) {
-    return res.status(401).json({ error: 'Unauthorized.' });
-  }
-  // TODO: Implement actual admin role verification here
-  // Junior developer commented it out because it was "causing issues during testing"
-  // if (req.user.role !== 'ADMIN') {
-  //   return res.status(403).json({ error: 'Access denied. Admin only.' });
-  // }
-  next();
-};
-
 module.exports = {
-  authenticate,
-  authorize,
-  authorizeAdminOnlyLegacy,
+  protect,
+  authorize
 };

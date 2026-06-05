@@ -20,6 +20,13 @@ const Login = () => {
     }
   }, [isAuthenticated, navigate]);
 
+  const handleAutofill = (user, pass) => {
+    setIsRegister(false);
+    setUsername(user);
+    setPassword(pass);
+    setError('');
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -28,7 +35,6 @@ const Login = () => {
       setError('Please fill out all fields.');
       return;
     }
-
     setLoading(true);
     let result;
     
@@ -53,8 +59,9 @@ const Login = () => {
       <div className="absolute top-1/4 left-1/4 w-96 h-96 rounded-full bg-emerald-500/10 blur-[120px] animate-pulse-glow"></div>
       <div className="absolute bottom-1/4 right-1/4 w-96 h-96 rounded-full bg-teal-500/10 blur-[120px] animate-pulse-glow" style={{ animationDelay: '2s' }}></div>
 
-      <div className="w-full max-w-md relative">
-        {/* Card Panel */}
+      <div className="w-full max-w-4xl grid grid-cols-1 md:grid-cols-2 gap-8 relative z-10">
+        
+        {/* Left Side: Login Form Card */}
         <div className="glass-panel rounded-2xl p-8 border border-white/10 shadow-2xl">
           
           {/* Logo Header */}
@@ -141,11 +148,80 @@ const Login = () => {
             </button>
           </div>
         </div>
-        
-        {/* Portal Footer */}
-        <div className="mt-8 text-center text-[10px] text-gray-600 font-mono">
-          SECURE PROTOCOL SHA-256 // JWT VALIDATED // GEOMODE AT-1
+
+        {/* Right Side: Demo Credentials Helper Panel */}
+        <div className="glass-panel rounded-2xl p-8 border border-white/10 shadow-2xl bg-gradient-to-br from-emerald-500/5 to-teal-500/5 flex flex-col justify-center space-y-6">
+          <div className="border-b border-white/10 pb-4">
+            <h3 className="text-lg font-bold text-white flex items-center gap-2">
+              <span className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-400 animate-pulse">🔑</span>
+              Seeded Test Credentials
+            </h3>
+            <p className="text-xs text-gray-400 mt-1.5 leading-relaxed">
+              Use these pre-configured database accounts to test different roles and workflow permissions. Click any box to autofill.
+            </p>
+          </div>
+
+          <div className="space-y-4">
+            {/* Admin Box */}
+            <div 
+              onClick={() => handleAutofill('admin', 'admin123')}
+              className="p-4 bg-black/40 rounded-xl border border-white/5 hover:border-emerald-500/40 hover:bg-emerald-500/5 hover:shadow-[0_0_15px_rgba(16,185,129,0.1)] transition-all duration-300 cursor-pointer group space-y-2"
+            >
+              <div className="flex justify-between items-center">
+                <span className="text-xs font-mono font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20 group-hover:bg-emerald-500/20 transition-all duration-300">
+                  ADMINISTRATOR
+                </span>
+                <span className="text-[10px] text-gray-500 font-mono group-hover:text-emerald-400 transition-colors duration-300">
+                  Click to Autofill ⚡
+                </span>
+              </div>
+              <div className="text-xs font-mono space-y-1 pt-1">
+                <div className="flex justify-between">
+                  <span className="text-gray-500 group-hover:text-gray-400 transition-colors duration-300">Username:</span>
+                  <span className="text-gray-200 font-bold group-hover:text-white transition-colors duration-300">admin</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500 group-hover:text-gray-400 transition-colors duration-300">Password:</span>
+                  <span className="text-gray-200 font-bold group-hover:text-white transition-colors duration-300">admin123</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Operator Box */}
+            <div 
+              onClick={() => handleAutofill('operator', 'operator123')}
+              className="p-4 bg-black/40 rounded-xl border border-white/5 hover:border-teal-500/40 hover:bg-teal-500/5 hover:shadow-[0_0_15px_rgba(20,184,166,0.1)] transition-all duration-300 cursor-pointer group space-y-2"
+            >
+              <div className="flex justify-between items-center">
+                <span className="text-xs font-mono font-bold text-teal-400 bg-teal-500/10 px-2 py-0.5 rounded border border-teal-500/20 group-hover:bg-teal-500/20 transition-all duration-300">
+                  OPERATOR
+                </span>
+                <span className="text-[10px] text-gray-500 font-mono group-hover:text-teal-400 transition-colors duration-300">
+                  Click to Autofill ⚡
+                </span>
+              </div>
+              <div className="text-xs font-mono space-y-1 pt-1">
+                <div className="flex justify-between">
+                  <span className="text-gray-500 group-hover:text-gray-400 transition-colors duration-300">Username:</span>
+                  <span className="text-gray-200 font-bold group-hover:text-white transition-colors duration-300">operator</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500 group-hover:text-gray-400 transition-colors duration-300">Password:</span>
+                  <span className="text-gray-200 font-bold group-hover:text-white transition-colors duration-300">operator123</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="text-[10px] text-gray-500 font-mono leading-normal pt-2">
+            * Admin users can re-open reviewed logs and perform bulk reviews in the Exceptions Queue. Operators focus on document uploads, raw OCR edits, and cell corrections.
+          </div>
         </div>
+      </div>
+      
+      {/* Portal Footer */}
+      <div className="mt-8 text-center text-[10px] text-gray-600 font-mono absolute bottom-4">
+        SECURE PROTOCOL SHA-256 // JWT VALIDATED // GEOMODE AT-1
       </div>
     </div>
   );

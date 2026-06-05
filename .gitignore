@@ -1,9 +1,4 @@
 node_modules
-rem/
+ 
 .env
-backend/.env
-backend/uploads/*
-!backend/uploads/.gitkeep
-frontend/dist/
-.DS_Store
-
+ 

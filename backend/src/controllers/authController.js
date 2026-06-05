@@ -25,7 +25,7 @@ const register = async (req, res, next) => {
     }
 
     // Check if user exists
-    const userExists = await User.findOne({ username });
+    const userExists = await User.findOne({ username: username.trim().toLowerCase() });
     if (userExists) {
       res.status(400);
       throw new Error('Username is already taken');
@@ -33,7 +33,7 @@ const register = async (req, res, next) => {
 
     // Create user
     const user = await User.create({
-      username,
+      username: username.trim().toLowerCase(),
       password,
       role: role || 'operator'
     });
@@ -66,8 +66,8 @@ const login = async (req, res, next) => {
       throw new Error('Please provide username and password');
     }
 
-    // Find user
-    const user = await User.findOne({ username });
+    // Find user (lowercasing to handle case insensitivity)
+    const user = await User.findOne({ username: username.trim().toLowerCase() });
     if (!user || !(await user.comparePassword(password))) {
       res.status(401);
       throw new Error('Invalid credentials');

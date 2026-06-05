@@ -1,7 +1,21 @@
 // Seed script for Aetherflow assignment
 // Run with: `node seed.js` (ensure .env with MONGO_URI is loaded)
 
-require('dotenv').config();
+const path = require('path');
+const fs = require('fs');
+let envPath = path.resolve(__dirname, '.env');
+if (!fs.existsSync(envPath)) {
+  envPath = path.resolve(__dirname, '..', '.env');
+}
+if (!fs.existsSync(envPath)) {
+  envPath = path.resolve(process.cwd(), '.env');
+}
+if (fs.existsSync(envPath)) {
+  console.log('🌱 Loading .env from:', envPath);
+  require('dotenv').config({ path: envPath });
+} else {
+  console.log('⚠️ Could not locate .env file');
+}
 const mongoose = require('mongoose');
 const Document = require('./src/models/Document');
 const User = require('./src/models/User');
@@ -14,16 +28,34 @@ async function main() {
     });
     console.log('🌱 Connected to MongoDB');
 
-    // Ensure a demo user exists
-    let demoUser = await User.findOne({ username: 'demo_user' });
-    if (!demoUser) {
-      demoUser = await User.create({
-        username: 'demo_user',
-        password: 'demoPassword123', // will be hashed by pre-save hook
+    // 1. Ensure Admin User exists
+    let adminUser = await User.findOne({ username: 'admin' });
+    if (!adminUser) {
+      adminUser = await User.create({
+        username: 'admin',
+        password: 'admin123', // will be hashed by pre-save hook
+        role: 'admin',
+      });
+      console.log('👤 Created Admin User: admin / admin123');
+    } else {
+      console.log('👤 Admin User already exists');
+    }
+
+    // 2. Ensure Operator User exists
+    let operatorUser = await User.findOne({ username: 'operator' });
+    if (!operatorUser) {
+      operatorUser = await User.create({
+        username: 'operator',
+        password: 'operator123', // will be hashed by pre-save hook
         role: 'operator',
       });
-      console.log('👤 Created demo user');
+      console.log('👤 Created Operator User: operator / operator123');
+    } else {
+      console.log('👤 Operator User already exists');
     }
+
+    // Use the operator user for seeded documents
+    const uploaderId = operatorUser._id;
 
     // Sample documents (with multiple records)
     const sampleDocs = [
@@ -33,7 +65,7 @@ async function main() {
         path: 'uploads/sheet1.png',
         mimeType: 'image/png',
         size: 123456,
-        uploadedBy: demoUser._id,
+        uploadedBy: uploaderId,
         records: [
           {
             serialNumber: { value: '1', confidence: 95 },
@@ -67,7 +99,7 @@ async function main() {
         path: 'uploads/sheet2.pdf',
         mimeType: 'application/pdf',
         size: 234567,
-        uploadedBy: demoUser._id,
+        uploadedBy: uploaderId,
         records: [
           {
             serialNumber: { value: '1', confidence: 55 }, // Low confidence triggers high priority

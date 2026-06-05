@@ -30,10 +30,15 @@ app.use('/api', apiLimiter);
 app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
 app.use('/api/uploads', express.static(path.join(__dirname, '../uploads')));
 
-// Mount routers
+// Mount routers (supporting both local /api prefix and Vercel stripped prefixes)
 app.use('/api/auth', authRoutes);
+app.use('/auth', authRoutes);
+
 app.use('/api/documents', documentRoutes);
+app.use('/documents', documentRoutes);
+
 app.use('/api/dashboard', dashboardRoutes);
+app.use('/dashboard', dashboardRoutes);
 
 // Base route check
 app.get('/', (req, res) => {

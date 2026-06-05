@@ -2,3 +2,11 @@ node_modules
  
 .env
  
+rem/
+.env
+backend/.env
+backend/uploads/*
+!backend/uploads/.gitkeep
+frontend/dist/
+.DS_Store
+.vscode/

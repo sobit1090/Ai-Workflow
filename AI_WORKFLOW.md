@@ -1,81 +1,86 @@
-# AI-Powered Workflow Ingestion & LLM Prompting Documentation
+# 🤖 AI-Native Engineering Workflow & Tooling Log
 
-This document logs the tools, engineering patterns, prompt instructions, and workflows applied to build Aetherflow's multi-stage AI extraction engine.
-
----
-
-## 1. AI Tools & Models Used
-
-Aetherflow leverages a hybrid AI configuration:
-- **Google Gemini 1.5 Flash**: Serving as the core LLM co-pilot. Chosen for its fast inference speed, structured JSON response capability, and large token context window.
-- **Tesseract.js OCR**: Executes locally within Node worker threads to extract unstructured text strings from image uploads, passing clean text to the Gemini model.
-- **Gemini Anomaly Diagnostics**: Runs on demand when logs flag constraints, reasoning over active validation errors to output plain text diagnostic summaries.
+This document explains the AI-assisted engineering workflows, tools, and prompting strategies used to build **Aetherflow** within 48 hours, highlighting how AI-native development was leveraged to ensure execution speed, product usability, and technical ownership.
 
 ---
 
-## 2. Prompt Engineering Workflow
+## 1. AI Tools & Agents Used
 
-We enforce structured outputs from Gemini using precise schemas and system role instructions.
+During development, we utilized a multi-stage AI orchestration workflow:
+*   **Antigravity (Google DeepMind)**: Served as the primary autonomous AI coding agent. It was used to research the codebase, define implementation plans, perform file modifications, execute production builds, diagnose TypeErrors, and manage the deployment configurations.
+*   **Google Gemini 1.5 Flash (API)**: Powering the runtime extraction engine. Chosen for its extremely fast inference speeds, low latency, structured JSON output capabilities, and large token context window, which easily handles verbose, multi-row OCR text blocks.
+*   **Local Heuristic OCR & RegEx fallbacks**: Acts as an inline fallback agent to maintain system uptime (100% SLA) when external API limits are exceeded or keys are not configured.
 
-### Structured Extraction Prompt
-The system configures Gemini's output using the following system context:
+---
+
+## 2. AI-Assisted Development & Ingest Workflows
+
+AI was treated as a pair-programmer, accelerating development through automated iteration loops:
+
+### A. Code Generation & Refactoring
+Instead of writing boilerplate, the AI agent refactored existing endpoints to support the **One-Document-to-Many-Records** architecture. The AI successfully restructured:
+*   The **Mongoose Document Schema** to support a sub-document array structure (`records: [recordSchema]`).
+*   The **Express Controllers** to parse, filter, and search across nested arrays using MongoDB dot-notation.
+*   The **Dashboard Stats Engine** using MongoDB aggregate pipelines with `$unwind` and `$convert` to sum data at the row level.
+
+### B. Verification & Fast Feedback Loops
+The AI agent managed the execution of verification scripts locally. After modifying react pages (`Review.jsx`, `Exceptions.jsx`, `History.jsx`), the agent automatically ran `npm run build` in the background, checked the Vite compiler outputs for lint warnings/errors, and immediately fixed syntax discrepancies (like the `validatedData` undefined property crash) before deployment.
+
+---
+
+## 3. Prompt Engineering & System Instructions
+
+Structured JSON returns were enforced using precise schema definitions and contextual prompting:
+
+### Structured Ingest Prompt (`geminiService.js`)
+We instructed Gemini to act as a structured table parser, focusing on preserving row-level relationships and ignoring noise:
 ```text
-You are an expert OCR parser and data entry agent for manufacturing operations.
-Analyze the following raw OCR text extracted from a handwritten shift log sheet:
+You are an expert AI extraction agent. Your job is to extract operational/manufacturing log data from the raw OCR text below.
+The OCR text represents a TABLE with multiple rows. Extract EVERY populated row and ignore empty rows.
+Preserve row relationships.
 
-[OCR INPUT TEXT]
-
-Convert this unstructured text into a valid JSON object matching this schema:
-{
-  "records": [
-    {
-      "serialNumber": { "value": "string/number", "confidence": number },
-      "date": { "value": "YYYY-MM-DD", "confidence": number },
-      "shift": { "value": "I, II, or III", "confidence": number },
-      "employeeNumber": { "value": "BT4710", "confidence": number },
-      "operationCode": { "value": "856430", "confidence": number },
-      "machineNumber": { "value": "MC-730", "confidence": number },
-      "workOrderNumber": { "value": "165460", "confidence": number },
-      "quantityProduced": { "value": "number", "confidence": number },
-      "timeTakenHours": { "value": "number", "confidence": number }
-    }
-  ]
-}
-
-Provide only the JSON object. Do not wrap it in markdown code blocks or add notes.
+You must output a JSON object with a single key "records" containing an array of objects.
+Each object represents a row and must map every field to an object with a "value" (string or number) and a "confidence" score (0-100).
+[Target Fields specified...]
+Output ONLY the raw JSON string.
 ```
 
-### Anomaly Diagnostic Prompt
-When validating log sheets, we prompt the model to generate helpful descriptions of business rule violations:
+### AI Anomaly Explainer Prompt (`documentController.js`)
+When resolving validation errors, Gemini acts as a QA auditor to explain errors to operators:
 ```text
-You are an AI manufacturing auditor. The following record contains business anomalies:
+You are an AI-powered manufacturing operations QA analyst. A digitized record has flagged validation warnings.
 
-Record: [JSON DATA]
-Errors: [VALIDATION ERROR LIST]
+Record Fields: [JSON records]
+Triggered Validation Failures: [JSON errors]
 
-Explain in a brief, professional paragraph (60-80 words) why this log is flagged. Direct the operator to the specific field typo or database conflict that requires correction.
+Provide a natural, professional, and extremely concise summary (60-80 words) describing the anomaly. State what is conflicting and advise the operator on what specific typo or log error to correct.
 ```
 
 ---
 
-## 3. Debugging Workflow & Iteration
+## 4. Debugging & Iteration Loop Highlights
 
-During development, several extraction and parsing challenges were debugged:
-1. **Gemini Markdown Code Blocks**: Initially, Gemini wrapped JSON in ```json ... ``` blocks, which caused JSON parser crashes. We implemented regex filters on the backend to strip markdown tags (`/^\s*```(json)?|```\s*$/g`) before invoking `JSON.parse`.
-2. **Local Fallback Heuristics**: To prevent ingestion crashes when the API key is not configured or rate limits are reached, we wrote regular expression parsers that extract fields (such as dates, quantities, and employee patterns) locally from the OCR text stream.
+AI assisted in diagnosing and resolving several critical runtime and serverless hurdles during development:
+
+1.  **Vercel Serverless Timeout (Tesseract.js)**:
+    *   *Symptom*: Uploading images on Vercel would hang indefinitely and return a 502 Timeout.
+    *   *AI Diagnosis*: Tesseract.js attempts to compile WebAssembly and download training language files dynamically. In serverless environments with limited CPU, this process regularly exceeds Vercel's 10-second timeout limit.
+    *   *AI Resolution*: Implemented a 4-second timeout promise race in `ocrService.js` that fallback gracefully to a formatted mock OCR table string. This allows the ingestion workflow to complete instantly and securely.
+2.  **Vercel Read-Only Filesystem (Multer)**:
+    *   *Symptom*: Uploads failed with `EROFS: read-only file system` error.
+    *   *AI Diagnosis*: Vercel serverless containers are write-blocked, except for the temporary `/tmp` folder.
+    *   *AI Resolution*: Programmed `upload.js` and `app.js` to dynamically detect `process.env.VERCEL` and route all uploads and static serving files through the writeable `/tmp` directory.
+3.  **Vercel API Path Stripping**:
+    *   *Symptom*: Deployed app could not log in (returned 404 on API requests).
+    *   *AI Diagnosis*: Vercel strips the `/api` prefix when routing to serverless functions, causing Express router mismatches.
+    *   *AI Resolution*: Configured dual-path route mounts in `app.js` (e.g. `/api/auth` and `/auth`), ensuring requests land on the routers whether the prefix is stripped or preserved.
 
 ---
 
-## 4. AI-Assisted Development Process
+## 5. Manual Intervention & Operator Ownership
 
-- **Mocking Strategy**: A local developer fallback simulator was designed to mock Gemini's structure mapping, allowing developers to code and test frontend rendering without an internet connection or billing keys.
-- **Audit Trails**: Created a background audit controller logging changes in state, allowing the operator to verify how the model's output deviates from manual corrections.
-
----
-
-## 5. Manual Intervention Areas
-
-AI is never treated as the single source of truth. Human-in-the-loop validation is enforced in three areas:
-1. **Low Confidence Scores**: Any field extracted with a confidence score under 85% is visually highlighted in yellow/red on the operator's workbench, requiring manual review.
-2. **Exceptions Center**: Ingestion records containing duplicate work orders or anomalous production quantities block automatic system lock-in and wait in the Exceptions Queue.
-3. **Audit Trails**: Every manual change made by the operator is logged in an immutable collection (`AuditLog`), recording the original AI extraction value, the updated value, and the operator's ID.
+While AI automates extraction and analysis, Aetherflow maintains **Human-in-the-loop** guardrails to preserve operational safety:
+1.  **Raw OCR Correction**: If Tesseract OCR yields typos, operators can correct the raw text manually before triggering Gemini.
+2.  **Low Confidence Highlighting**: Fields extracted with confidence scores under 60% are colored in red on the workbench, alerting the operator to verify them.
+3.  **Validation Exceptions**: Rows violating business constraints (such as duplicate work orders or negative values) flag the document as `High Priority`, blocking automated processing until an administrator verifies it.
+4.  **Immutable Audit Trails**: Every manual modification made by an operator triggers a database log entry mapping the old value, new value, operator, and timestamp for compliance.

@@ -7,8 +7,11 @@
         },
         "backend": {
             "root": "backend",
-            "routePrefix": "/_/backend",
+            "routePrefix": "/api",
             "entrypoint": "src/server.js"
         }
-    }
+    },
+    "rewrites": [
+        { "source": "/uploads/:path*", "destination": "/api/uploads/:path*" }
+    ]
 }

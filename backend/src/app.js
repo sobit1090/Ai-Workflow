@@ -28,6 +28,7 @@ app.use('/api', apiLimiter);
 
 // Serve uploads static folder for file previewing
 app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
+app.use('/api/uploads', express.static(path.join(__dirname, '../uploads')));
 
 // Mount routers
 app.use('/api/auth', authRoutes);
